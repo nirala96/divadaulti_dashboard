@@ -49,7 +49,6 @@ const SHEET_CSS = `
 `
 
 function buildSheetHtml(clientName: string, design: SheetDesign) {
-  const image = design.images?.[0]
   const isProduction = design.type === 'Production'
 
   const productionRow = isProduction
@@ -71,7 +70,7 @@ function buildSheetHtml(clientName: string, design: SheetDesign) {
       ${field('Special requirement', '62mm')}
     </div>
   </div>
-  <div class="cs-image">${image ? `<img src="${escapeHtml(image)}" alt="">` : ''}</div>
+  <div class="cs-image"></div>
   <div class="cs-strip cs-bottom">
     <div class="cs-row">
       ${field('Fabric', '62mm')}
@@ -85,15 +84,42 @@ function buildSheetHtml(clientName: string, design: SheetDesign) {
   </div>`
 }
 
-// Warm the browser cache so the design image is ready by the time the user
-// clicks print (print can't wait for it without Safari blocking the dialog).
-const preloaded = new Set<string>()
+// Design images are loaded ahead of time into real <img> elements kept in a
+// hidden holder. On click the already-loaded element is *moved* into the
+// sheet: a freshly created <img> isn't painted yet when print() snapshots the
+// page (blank image box), and print can't wait for it without Safari blocking
+// the dialog.
+const CACHE_ID = 'consultation-img-cache'
+const imgCache = new Map<string, HTMLImageElement>()
+
+function cacheHolder() {
+  let holder = document.getElementById(CACHE_ID)
+  if (!holder) {
+    holder = document.createElement('div')
+    holder.id = CACHE_ID
+    holder.style.display = 'none'
+    document.body.appendChild(holder)
+  }
+  return holder
+}
+
+function getDesignImage(url: string) {
+  let img = imgCache.get(url)
+  if (!img) {
+    img = document.createElement('img')
+    img.alt = ''
+    img.decoding = 'sync'
+    img.src = url
+    imgCache.set(url, img)
+    cacheHolder().appendChild(img)
+  }
+  return img
+}
+
 export function preloadConsultationImage(design: SheetDesign) {
   const url = design.images?.[0]
-  if (!url || preloaded.has(url) || typeof window === 'undefined') return
-  preloaded.add(url)
-  const img = new Image()
-  img.src = url
+  if (!url || typeof window === 'undefined') return
+  getDesignImage(url)
 }
 
 // Must be called directly from a click handler - no await before it.
@@ -111,12 +137,30 @@ export function printConsultationSheet(clientName: string, design: SheetDesign) 
     root.id = ROOT_ID
     document.body.appendChild(root)
   }
+  // Put the previous sheet's image back in the holder before rebuilding.
+  root.querySelectorAll('img').forEach((el) => cacheHolder().appendChild(el))
   root.innerHTML = buildSheetHtml(clientName, design)
+
+  const url = design.images?.[0]
+  const img = url ? getDesignImage(url) : null
+  if (img) root.querySelector('.cs-image')!.appendChild(img)
 
   const prevTitle = document.title
   document.title = `Consultation - ${clientName}`
-  const restore = () => { document.title = prevTitle }
-  window.addEventListener('afterprint', restore, { once: true })
+  const doPrint = () => {
+    window.addEventListener('afterprint', () => { document.title = prevTitle }, { once: true })
+    window.print()
+  }
 
-  window.print()
+  if (!img || (img.complete && img.naturalWidth > 0)) {
+    doPrint()
+  } else {
+    // Rare: clicked before the image finished loading. Chrome allows a
+    // late print(); Safari may ask/block, but that beats a blank sheet.
+    let done = false
+    const go = () => { if (!done) { done = true; doPrint() } }
+    img.addEventListener('load', go, { once: true })
+    img.addEventListener('error', go, { once: true })
+    setTimeout(go, 5000)
+  }
 }
