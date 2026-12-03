@@ -1,117 +1,122 @@
 // One-page A4 consultation sheet, printed straight from the dashboard so the
 // design can be discussed on the consultation call and filled in by hand.
-// No preview, no download: it renders into a hidden iframe and opens the
-// browser's print dialog directly.
+// No preview, no download: the sheet is put into a print-only container in
+// the current page and window.print() is called synchronously inside the
+// click. Safari (Mac + iPad) blocks print() that runs after an await/timeout
+// ("website is blocked from automatically printing"), and also blocks print()
+// on hidden iframes, so there must be no async step between click and print.
 
 type SheetDesign = {
   type: 'Sampling' | 'Production' | string
   images?: string[] | null
 }
 
+const ROOT_ID = 'consultation-print-root'
+const STYLE_ID = 'consultation-print-style'
+
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!))
 
 const radios = (options: string[]) =>
-  options.map((o) => `<span class="opt"><span class="dot"></span>${o}</span>`).join('')
+  options.map((o) => `<span class="cs-opt"><span class="cs-dot"></span>${o}</span>`).join('')
 
 const field = (label: string, width: string, value = '') =>
-  `<span class="field"><b>${label}:</b><span class="line" style="width:${width}">${value ? escapeHtml(value) : ''}</span></span>`
+  `<span class="cs-field"><b>${label}:</b><span class="cs-line" style="width:${width}">${value ? escapeHtml(value) : ''}</span></span>`
+
+const SHEET_CSS = `
+  #${ROOT_ID} { display: none; }
+  @media print {
+    @page { size: A4 portrait; margin: 10mm; }
+    html, body { margin: 0 !important; padding: 0 !important; height: auto !important; overflow: visible !important; background: #fff !important; }
+    body > *:not(#${ROOT_ID}) { display: none !important; }
+    #${ROOT_ID} { display: flex !important; flex-direction: column; width: 190mm; height: 277mm; overflow: hidden;
+      font-family: Arial, Helvetica, sans-serif; font-size: 10pt; color: #111;
+      -webkit-print-color-adjust: exact; print-color-adjust: exact; break-inside: avoid; }
+    #${ROOT_ID} * { box-sizing: border-box; margin: 0; padding: 0; }
+    #${ROOT_ID} .cs-strip { flex: none; display: flex; flex-direction: column; gap: 4mm; padding: 1mm 0 3mm; }
+    #${ROOT_ID} .cs-strip.cs-top { border-bottom: 0.4mm solid #1e3a5f; margin-bottom: 3mm; }
+    #${ROOT_ID} .cs-strip.cs-bottom { border-top: 0.4mm solid #1e3a5f; margin-top: 3mm; padding: 3mm 0 0; }
+    #${ROOT_ID} .cs-row { display: flex; align-items: flex-end; gap: 8mm; white-space: nowrap; }
+    #${ROOT_ID} .cs-field { display: inline-flex; align-items: flex-end; gap: 1.5mm; }
+    #${ROOT_ID} .cs-field b { color: #1e3a5f; font-size: 9.5pt; }
+    #${ROOT_ID} .cs-line { display: inline-block; border-bottom: 0.25mm solid #555; min-height: 4.5mm; padding: 0 1mm; font-size: 10pt; }
+    #${ROOT_ID} .cs-opt { display: inline-flex; align-items: center; gap: 1mm; margin-right: 2mm; }
+    #${ROOT_ID} .cs-dot { display: inline-block; width: 3.2mm; height: 3.2mm; border: 0.3mm solid #333; border-radius: 50%; }
+    #${ROOT_ID} .cs-image { flex: 1 1 auto; min-height: 0; border: 0.25mm dashed #bbb; border-radius: 2mm;
+      display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 2mm; }
+    #${ROOT_ID} .cs-image img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  }
+`
 
 function buildSheetHtml(clientName: string, design: SheetDesign) {
   const image = design.images?.[0]
   const isProduction = design.type === 'Production'
 
   const productionRow = isProduction
-    ? `<div class="row">
+    ? `<div class="cs-row">
         ${field('Size-wise qty', '48mm')}
-        <span class="field"><b>Size chart:</b>${radios(['Client', 'Humara'])}</span>
-        <span class="field"><b>Label:</b>${radios(['Yes', 'No'])}</span>
+        <span class="cs-field"><b>Size chart:</b>${radios(['Client', 'Humara'])}</span>
+        <span class="cs-field"><b>Label:</b>${radios(['Yes', 'No'])}</span>
       </div>`
     : ''
 
-  return `<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Consultation - ${escapeHtml(clientName)}</title>
-<style>
-  @page { size: A4 portrait; margin: 10mm; }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { width: 190mm; height: 277mm; overflow: hidden; }
-  body { font-family: Arial, Helvetica, sans-serif; font-size: 10pt; color: #111;
-    display: flex; flex-direction: column; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .strip { flex: none; display: flex; flex-direction: column; gap: 4mm; padding: 1mm 0 3mm; }
-  .strip.top { border-bottom: 0.4mm solid #1e3a5f; margin-bottom: 3mm; }
-  .strip.bottom { border-top: 0.4mm solid #1e3a5f; margin-top: 3mm; padding: 3mm 0 0; }
-  .row { display: flex; align-items: flex-end; gap: 8mm; white-space: nowrap; }
-  .field { display: inline-flex; align-items: flex-end; gap: 1.5mm; }
-  .field b { color: #1e3a5f; font-size: 9.5pt; }
-  .line { display: inline-block; border-bottom: 0.25mm solid #555; min-height: 4.5mm; padding: 0 1mm; font-size: 10pt; }
-  .opt { display: inline-flex; align-items: center; gap: 1mm; margin-right: 2mm; }
-  .dot { display: inline-block; width: 3.2mm; height: 3.2mm; border: 0.3mm solid #333; border-radius: 50%; }
-  .image { flex: 1 1 auto; min-height: 0; border: 0.25mm dashed #bbb; border-radius: 2mm;
-    display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 2mm; }
-  .image img { width: 100%; height: 100%; object-fit: contain; display: block; }
-</style></head>
-<body>
-  <div class="strip top">
-    <div class="row">
+  return `
+  <div class="cs-strip cs-top">
+    <div class="cs-row">
       ${field('Client', '78mm', clientName)}
-      <span class="field"><b>Price:</b>${radios(['Cheap', 'Semi', 'Premium'])}</span>
+      <span class="cs-field"><b>Price:</b>${radios(['Cheap', 'Semi', 'Premium'])}</span>
     </div>
-    <div class="row">
+    <div class="cs-row">
       ${field('Brand identity', '62mm')}
       ${field('Special requirement', '62mm')}
     </div>
   </div>
-  <div class="image">${image ? `<img src="${escapeHtml(image)}" alt="">` : ''}</div>
-  <div class="strip bottom">
-    <div class="row">
+  <div class="cs-image">${image ? `<img src="${escapeHtml(image)}" alt="">` : ''}</div>
+  <div class="cs-strip cs-bottom">
+    <div class="cs-row">
       ${field('Fabric', '62mm')}
       ${field('Lining', '52mm')}
     </div>
-    <div class="row">
-      <span class="field">${radios(['In store', 'Source karna hai'])}</span>
+    <div class="cs-row">
+      <span class="cs-field">${radios(['In store', 'Source karna hai'])}</span>
       ${field('Size', '34mm')}
     </div>
     ${productionRow}
-  </div>
-</body></html>`
+  </div>`
 }
 
+// Warm the browser cache so the design image is ready by the time the user
+// clicks print (print can't wait for it without Safari blocking the dialog).
+const preloaded = new Set<string>()
+export function preloadConsultationImage(design: SheetDesign) {
+  const url = design.images?.[0]
+  if (!url || preloaded.has(url) || typeof window === 'undefined') return
+  preloaded.add(url)
+  const img = new Image()
+  img.src = url
+}
+
+// Must be called directly from a click handler - no await before it.
 export function printConsultationSheet(clientName: string, design: SheetDesign) {
-  const iframe = document.createElement('iframe')
-  iframe.setAttribute('aria-hidden', 'true')
-  iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;'
-  document.body.appendChild(iframe)
-
-  const win = iframe.contentWindow
-  const doc = iframe.contentDocument
-  if (!win || !doc) {
-    iframe.remove()
-    return
+  if (!document.getElementById(STYLE_ID)) {
+    const style = document.createElement('style')
+    style.id = STYLE_ID
+    style.textContent = SHEET_CSS
+    document.head.appendChild(style)
   }
 
-  doc.open()
-  doc.write(buildSheetHtml(clientName, design))
-  doc.close()
-
-  let printed = false
-  const doPrint = () => {
-    if (printed) return
-    printed = true
-    const cleanup = () => setTimeout(() => iframe.remove(), 500)
-    win.addEventListener('afterprint', cleanup, { once: true })
-    win.focus()
-    win.print()
-    // Fallback for browsers that don't fire afterprint on iframes.
-    setTimeout(() => iframe.isConnected && iframe.remove(), 60_000)
+  let root = document.getElementById(ROOT_ID)
+  if (!root) {
+    root = document.createElement('div')
+    root.id = ROOT_ID
+    document.body.appendChild(root)
   }
+  root.innerHTML = buildSheetHtml(clientName, design)
 
-  // Wait for the design image so it's on the page before the dialog opens.
-  const img = doc.querySelector('img')
-  if (img && !img.complete) {
-    img.addEventListener('load', doPrint, { once: true })
-    img.addEventListener('error', doPrint, { once: true })
-    setTimeout(doPrint, 8000)
-  } else {
-    setTimeout(doPrint, 50)
-  }
+  const prevTitle = document.title
+  document.title = `Consultation - ${clientName}`
+  const restore = () => { document.title = prevTitle }
+  window.addEventListener('afterprint', restore, { once: true })
+
+  window.print()
 }

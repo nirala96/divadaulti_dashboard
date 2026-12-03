@@ -73,7 +73,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { ChevronDown, ChevronRight, Package2, X, ImageIcon, FileText, CheckCircle2, Trash2, Plus, Pencil, Upload, Star, Link2, PauseCircle, Clock, IndianRupee, ClipboardPaste, Tag, GripVertical, Calendar, Lock, Printer } from "lucide-react"
-import { printConsultationSheet } from "@/lib/consultationSheet"
+import { printConsultationSheet, preloadConsultationImage } from "@/lib/consultationSheet"
 import Image from "next/image"
 import {
   Dialog,
@@ -2811,6 +2811,7 @@ function ClientGroupRow({
                 {stage === 'Consultation' && !isConsultationDone(design) && (
                   <button
                     type="button"
+                    ref={() => preloadConsultationImage(design)}
                     onClick={(e) => {
                       e.stopPropagation()
                       printConsultationSheet(group.client_name, design)
