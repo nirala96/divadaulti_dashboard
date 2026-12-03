@@ -1086,11 +1086,40 @@ document.getElementById('addRowBtn').addEventListener('click', ()=> rowTemplate(
 // hidden file input alive so "click to browse" keeps working afterwards.
 function readFileIntoBox(file, box, inputEl){
   const reader = new FileReader();
-  reader.onload = (ev)=>{
-    box.innerHTML = `<img src="${ev.target.result}">`;
+  reader.onload = async (ev)=>{
+    const src = await compressImageDataUrl(ev.target.result);
+    box.innerHTML = `<img src="${src}">`;
     if(inputEl) box.appendChild(inputEl);
   };
   reader.readAsDataURL(file);
+}
+
+// Images are stored inside the saved quotation as data URLs, so a raw phone
+// photo (3-6 MB each) makes a 10-image quotation ~50 MB to save and reopen.
+// Shrink to at most 1200px on the long side as JPEG - still sharp in print,
+// usually ~100-200 KB. Keeps the original if it's already smaller.
+const IMG_MAX_SIDE = 1200;
+const IMG_QUALITY = 0.82;
+function compressImageDataUrl(dataUrl){
+  return new Promise((resolve)=>{
+    const img = new Image();
+    img.onload = ()=>{
+      const scale = Math.min(1, IMG_MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.max(1, Math.round(img.naturalWidth * scale));
+      const h = Math.max(1, Math.round(img.naturalHeight * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff'; // JPEG has no transparency; quotation paper is white
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      const out = canvas.toDataURL('image/jpeg', IMG_QUALITY);
+      resolve(out.length < dataUrl.length ? out : dataUrl);
+    };
+    img.onerror = ()=> resolve(dataUrl);
+    img.src = dataUrl;
+  });
 }
 
 // Hover-to-paste: hover any image box (item image or logo) and press Ctrl+V
