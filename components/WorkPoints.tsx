@@ -1,4 +1,5 @@
 'use client'
+import { uploadImagesToCloudinary } from "@/lib/uploadImages"
 
 import { useState, useEffect } from 'react'
 import { getTasks, addTask, updateTask, deleteTask, getDashboardUsers, type Task } from '@/lib/actions'
@@ -69,24 +70,11 @@ export default function WorkPoints() {
     try {
       setIsUploading(true)
       
-      // Upload to Cloudinary via API
-      const formData = new FormData()
-      formData.append('files', file)
-      
-      const response = await fetch('/api/upload', {
-        method: 'POST',
-        body: formData
-      })
-      
-      if (!response.ok) {
-        throw new Error('Failed to upload image')
-      }
-      
-      const data = await response.json()
-      return data.urls[0] || null
+      const [url] = await uploadImagesToCloudinary([file])
+      return url || null
     } catch (error) {
       console.error('Error uploading image:', error)
-      alert('Failed to upload image')
+      alert('Failed to upload image: ' + (error instanceof Error ? error.message : String(error)))
       return null
     } finally {
       setIsUploading(false)

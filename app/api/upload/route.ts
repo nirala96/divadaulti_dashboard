@@ -23,8 +23,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ urls })
   } catch (error) {
     console.error('Image upload error:', error)
+    const detail = (error as any)?.message || (error as any)?.error?.message || String(error)
     return NextResponse.json(
-      { error: 'Failed to upload images' },
+      { error: 'Failed to upload images', detail },
       { status: 500 }
     )
   }

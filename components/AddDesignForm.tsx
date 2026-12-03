@@ -1,4 +1,5 @@
 "use client"
+import { uploadImagesToCloudinary } from "@/lib/uploadImages"
 
 import { useState, useEffect, useRef, useMemo } from "react"
 import Image from "next/image"
@@ -225,21 +226,7 @@ export function AddDesignForm() {
     if (imageFiles.length === 0) return []
     
     try {
-      // Upload to Cloudinary via API
-      const formData = new FormData()
-      imageFiles.forEach(file => formData.append('files', file))
-      
-      const response = await fetch('/api/upload', {
-        method: 'POST',
-        body: formData
-      })
-      
-      if (!response.ok) {
-        throw new Error('Failed to upload images')
-      }
-      
-      const data = await response.json()
-      return data.urls
+      return await uploadImagesToCloudinary(imageFiles)
     } catch (error) {
       console.error('Error uploading images:', error)
       return []

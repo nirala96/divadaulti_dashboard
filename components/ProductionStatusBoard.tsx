@@ -5,7 +5,7 @@ import { StageDelayMarker } from "@/components/StageDelayMarker"
 import { useStickyHeaderFallback } from "@/lib/useStickyHeaderFallback"
 import { getStageTiming, STAGE_COLUMN_KEY, withStageChange } from "@/lib/stagePlan"
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react"
-import { compressImage } from "@/lib/imageUtils"
+import { uploadImagesToCloudinary } from "@/lib/uploadImages"
 import {
   getDesignsWithClients,
   getCompletedDesignSummaryByClient,
@@ -45,22 +45,6 @@ type DesignType = 'Sampling' | 'Production'
 type StageState = 'vacant' | 'not-needed' | 'in-progress' | 'completed'
 
 // Helper function to upload images via API
-async function uploadImagesToCloudinary(files: File[]): Promise<string[]> {
-  const formData = new FormData()
-  files.forEach(file => formData.append('files', file))
-  
-  const response = await fetch('/api/upload', {
-    method: 'POST',
-    body: formData
-  })
-  
-  if (!response.ok) {
-    throw new Error('Failed to upload images')
-  }
-  
-  const data = await response.json()
-  return data.urls
-}
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"
@@ -140,7 +124,7 @@ function ImageCarousel({
       onImagesUpdate(newImages)
     } catch (error) {
       console.error('Error uploading images:', error)
-      alert('Failed to upload images')
+      alert('Failed to upload images: ' + (error instanceof Error ? error.message : String(error)))
     }
   }
 
@@ -460,7 +444,7 @@ export function ProductionStatusBoard({ filter = 'All' }: ProductionStatusBoardP
       await updateDesignImages(designId, uploadedUrls)
     } catch (error) {
       console.error('Error uploading images:', error)
-      alert('Failed to upload images')
+      alert('Failed to upload images: ' + (error instanceof Error ? error.message : String(error)))
     }
   }
 

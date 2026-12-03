@@ -1,4 +1,5 @@
 "use client"
+import { uploadImagesToCloudinary } from "@/lib/uploadImages"
 
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react"
 import { CalendarDays, Check, ClipboardPaste, Image as ImageIcon, Loader2, PencilLine, Plus, Scissors, Trash2, Undo2, Upload, Users, X } from "lucide-react"
@@ -419,14 +420,8 @@ const TaskThumbnail = ({ task, className }: { task: StitchingTask; className: st
 )
 
 const uploadImage = async (file: File) => {
-  const formData = new FormData()
-  formData.append("files", file)
-
-  const response = await fetch("/api/upload", { method: "POST", body: formData })
-  if (!response.ok) throw new Error("Failed to upload image")
-
-  const data = await response.json()
-  return data.urls[0] as string
+  const [url] = await uploadImagesToCloudinary([file])
+  return url
 }
 
 const ImagePicker = ({
