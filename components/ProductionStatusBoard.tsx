@@ -72,7 +72,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { ChevronDown, ChevronRight, Package2, X, ImageIcon, FileText, CheckCircle2, Trash2, Plus, Pencil, Upload, Star, Link2, PauseCircle, Clock, IndianRupee, ClipboardPaste, Tag, GripVertical, Calendar, Lock } from "lucide-react"
+import { ChevronDown, ChevronRight, Package2, X, ImageIcon, FileText, CheckCircle2, Trash2, Plus, Pencil, Upload, Star, Link2, PauseCircle, Clock, IndianRupee, ClipboardPaste, Tag, GripVertical, Calendar, Lock, Printer } from "lucide-react"
+import { printConsultationSheet } from "@/lib/consultationSheet"
 import Image from "next/image"
 import {
   Dialog,
@@ -2812,6 +2813,17 @@ function ClientGroupRow({
             })}
             <td className="px-4 py-4">
               <div className="flex items-center justify-center gap-2">
+                {!isConsultationDone(design) && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 px-2 bg-indigo-50 hover:bg-indigo-100 border-indigo-300 text-indigo-700"
+                    onClick={() => printConsultationSheet(group.client_name, design)}
+                    title="Print consultation sheet"
+                  >
+                    <Printer className="h-4 w-4" />
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="outline"
