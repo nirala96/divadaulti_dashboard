@@ -17,7 +17,7 @@ const radios = (options: string[]) =>
 const field = (label: string, width: string, value = '') =>
   `<span class="field"><b>${label}:</b><span class="line" style="width:${width}">${value ? escapeHtml(value) : ''}</span></span>`
 
-function buildSheetHtml(clientName: string, design: SheetDesign) {
+function buildSheetHtml(clientName: string, design: SheetDesign, logoUrl: string) {
   const image = design.images?.[0]
   const isProduction = design.type === 'Production'
 
@@ -49,6 +49,9 @@ function buildSheetHtml(clientName: string, design: SheetDesign) {
   .image { flex: 1 1 auto; min-height: 0; border: 0.25mm dashed #bbb; border-radius: 2mm;
     display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 2mm; }
   .image img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .strip.bottom { position: relative; }
+  /* multiply drops the logo's cream background on white paper */
+  .logo { position: absolute; right: 0; top: 3mm; height: 14mm; width: auto; mix-blend-mode: multiply; }
 </style></head>
 <body>
   <div class="strip top">
@@ -72,6 +75,7 @@ function buildSheetHtml(clientName: string, design: SheetDesign) {
       ${field('Size', '34mm')}
     </div>
     ${productionRow}
+    <img class="logo" src="${escapeHtml(logoUrl)}" alt="Diva Daulti">
   </div>
 </body></html>`
 }
@@ -90,7 +94,7 @@ export function printConsultationSheet(clientName: string, design: SheetDesign) 
   }
 
   doc.open()
-  doc.write(buildSheetHtml(clientName, design))
+  doc.write(buildSheetHtml(clientName, design, `${window.location.origin}/diva-daulti-logo.png`))
   doc.close()
 
   let printed = false
@@ -105,13 +109,17 @@ export function printConsultationSheet(clientName: string, design: SheetDesign) 
     setTimeout(() => iframe.isConnected && iframe.remove(), 60_000)
   }
 
-  // Wait for the design image so it's on the page before the dialog opens.
-  const img = doc.querySelector('img')
-  if (img && !img.complete) {
-    img.addEventListener('load', doPrint, { once: true })
-    img.addEventListener('error', doPrint, { once: true })
-    setTimeout(doPrint, 8000)
-  } else {
+  // Wait for the design image and logo so they're on the page before the dialog opens.
+  const pending = Array.from(doc.images).filter((img) => !img.complete)
+  if (pending.length === 0) {
     setTimeout(doPrint, 50)
+  } else {
+    let left = pending.length
+    const done = () => { if (--left === 0) doPrint() }
+    pending.forEach((img) => {
+      img.addEventListener('load', done, { once: true })
+      img.addEventListener('error', done, { once: true })
+    })
+    setTimeout(doPrint, 8000)
   }
 }
