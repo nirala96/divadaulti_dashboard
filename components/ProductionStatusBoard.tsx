@@ -2808,22 +2808,24 @@ function ClientGroupRow({
                 />
                 {timing?.overdue && <StageDelayMarker timing={timing} className="absolute -top-1 -right-1 pointer-events-none" />}
                 </div>
+                {stage === 'Consultation' && !isConsultationDone(design) && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      printConsultationSheet(group.client_name, design)
+                    }}
+                    className="ml-1.5 inline-flex h-6 w-6 items-center justify-center rounded border border-indigo-300 bg-indigo-50 text-indigo-700 align-middle hover:bg-indigo-100"
+                    title="Print consultation sheet"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </td>
               )
             })}
             <td className="px-4 py-4">
               <div className="flex items-center justify-center gap-2">
-                {!isConsultationDone(design) && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-8 px-2 bg-indigo-50 hover:bg-indigo-100 border-indigo-300 text-indigo-700"
-                    onClick={() => printConsultationSheet(group.client_name, design)}
-                    title="Print consultation sheet"
-                  >
-                    <Printer className="h-4 w-4" />
-                  </Button>
-                )}
                 <Button
                   size="sm"
                   variant="outline"
